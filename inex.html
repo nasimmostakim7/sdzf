@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>পিকনিক রেজিস্ট্রেশন - ৬ষ্ঠ ব্যাচ</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-100 flex items-center justify-center min-h-screen p-4">
+
+    <div class="bg-white p-8 rounded-lg shadow-md w-full max-w-md">
+        <h2 class="text-2xl font-bold text-center text-blue-600 mb-6">পিকনিক রেজিস্ট্রেশন ফর্ম</h2>
+        <form id="picnicForm" class="space-y-4">
+            
+            <!-- ১. নিজের নাম -->
+            <div>
+                <label class="block text-gray-700 font-medium">নিজের নাম *</label>
+                <input type="text" id="userName" required class="w-full px-4 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-blue-400">
+            </div>
+
+            <!-- ২. ল্যাব নির্বাচন -->
+            <div>
+                <label class="block text-gray-700 font-medium">ল্যাব নির্বাচন করুন *</label>
+                <select id="labName" required class="w-full px-4 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-blue-400">
+                    <option value="" disabled selected>ল্যাব নির্বাচন করুন</option>
+                    <option value="Lab A">Lab A</option>
+                    <option value="Lab B">Lab B</option>
+                    <option value="Lab C">Lab C</option>
+                </select>
+            </div>
+
+            <!-- ৩. সিরিয়াল নাম্বার (১-২৫) -->
+            <div>
+                <label class="block text-gray-700 font-medium">সিরিয়াল নাম্বার (১ থেকে ২৫) *</label>
+                <input type="number" id="serialNum" min="1" max="25" required class="w-full px-4 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-blue-400" placeholder="1 থেকে 25 এর মধ্যে দিন">
+            </div>
+
+            <!-- অন্যান্য তথ্য (যেহেতু জায়গা কনফার্ম, এগুলো ঐচ্ছিক বা আগের মতই রাখা হলো) -->
+            <div>
+                <label class="block text-gray-700 font-medium">পছন্দের জায়গার নাম *</label>
+                <input type="text" id="placeName" value="আলতা দীঘি" required class="w-full px-4 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-blue-400">
+            </div>
+
+            <div>
+                <label class="block text-gray-700 font-medium">জেলার নাম *</label>
+                <input type="text" id="districtName" value="নওগাঁ" required class="w-full px-4 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-blue-400">
+            </div>
+
+            <div>
+                <label class="block text-gray-700 font-medium">থানার নাম (অপশনাল)</label>
+                <input type="text" id="thanaName" class="w-full px-4 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-blue-400">
+            </div>
+
+            <button type="submit" class="w-full bg-blue-600 text-white py-2 rounded-md hover:bg-blue-700 transition duration-300">তথ্য জমা দিন</button>
+        </form>
+        <p id="message" class="text-center mt-4 text-green-600 font-bold hidden">আপনার তথ্য সফলভাবে জমা হয়েছে!</p>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/12.14.0/firebase-app.js";
+        import { getFirestore, doc, setDoc, getDoc } from "https://www.gstatic.com/firebasejs/12.14.0/firebase-firestore.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyAjNE-iCuSCla0wQuA3lCWpK4slxXSCLfY",
+            authDomain: "test-88bc3.firebaseapp.com",
+            projectId: "test-88bc3",
+            storageBucket: "test-88bc3.firebasestorage.app",
+            messagingSenderId: "821421167626",
+            appId: "1:821421167626:web:abb9822cfa3d802f82bbf3",
+            measurementId: "G-0JC581S8N6"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+
+        document.getElementById('picnicForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const submitBtn = e.target.querySelector('button');
+            submitBtn.innerText = "চেক করা হচ্ছে...";
+            submitBtn.disabled = true;
+            document.getElementById('message').classList.add('hidden');
+
+            const labName = document.getElementById('labName').value;
+            const serialNum = parseInt(document.getElementById('serialNum').value);
+
+            // ১ থেকে ২৫ এর মধ্যে কিনা তা যাচাই করা
+            if (serialNum < 1 || serialNum > 25) {
+                alert("সিরিয়াল নাম্বার অবশ্যই ১ থেকে ২৫ এর মধ্যে হতে হবে!");
+                submitBtn.innerText = "তথ্য জমা দিন";
+                submitBtn.disabled = false;
+                return;
+            }
+
+            // ইউনিক আইডি তৈরি (যেমন: Lab A-5)
+            const uniqueId = `${labName}-${serialNum}`;
+            const docRef = doc(db, "picnic_votes", uniqueId);
+
+            try {
+                // চেক করা হচ্ছে এই ল্যাবের এই সিরিয়ালে আগে কোনো ডাটা আছে কি না
+                const docSnap = await getDoc(docRef);
+
+                if (docSnap.exists()) {
+                    alert(`দুঃখিত! ${labName} এর ${serialNum} নম্বর সিরিয়াল থেকে আগেই তথ্য জমা দেওয়া হয়েছে।`);
+                    submitBtn.innerText = "তথ্য জমা দিন";
+                    submitBtn.disabled = false;
+                    return;
+                }
+
+                submitBtn.innerText = "জমা হচ্ছে...";
+
+                const data = {
+                    userName: document.getElementById('userName').value,
+                    labName: labName,
+                    serialNum: serialNum,
+                    placeName: document.getElementById('placeName').value,
+                    districtName: document.getElementById('districtName').value,
+                    thanaName: document.getElementById('thanaName').value || "দেওয়া হয়নি",
+                    timestamp: new Date()
+                };
+
+                // ডাটা সেভ করা
+                await setDoc(docRef, data);
+                
+                document.getElementById('message').classList.remove('hidden');
+                e.target.reset();
+                document.getElementById('placeName').value = "আলতা দীঘি"; // ডিফল্ট ভ্যালু আবার সেট করা
+                document.getElementById('districtName').value = "নওগাঁ";
+
+            } catch (error) {
+                alert("ডাটা সেভ করতে সমস্যা হয়েছে: " + error.message);
+            } finally {
+                submitBtn.innerText = "তথ্য জমা দিন";
+                submitBtn.disabled = false;
+            }
+        });
+    </script>
+</body>
+</html>
